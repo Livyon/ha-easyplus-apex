@@ -37,8 +37,10 @@ async def async_setup_entry(
     strict_mode = entry.options.get(CONF_STRICT_MODE, False)
     xml_dimmers = entry.options.get(CONF_XML_DIMMERS, [])
 
+    entities_to_add: list[EasyplusLight] = []
+    
     @callback
-    def async_add_dimmer(address: int):
+    def async_add_dimmer(address: int, batch: bool = False):
         # STRICT MODE LOGICA
         if strict_mode:
             # Alleen aanmaken als het in de goedgekeurde dimmer-lijst staat
@@ -51,17 +53,25 @@ async def async_setup_entry(
         else:
             name = f"Apex Dimmer {address}"
 
-        async_add_entities([EasyplusLight(coordinator, entry, address, name)])
+        entity = EasyplusLight(coordinator, entry, address, name)
+        if batch:
+            entities_to_add.append(entity)
+        else:
+            async_add_entities([entity])
 
     # Als we XML gebruiken, itereren we over de dimmer lijst
-    if strict_mode and xml_dimmers:
+    if strict_mode:
         for address in xml_dimmers:
-            async_add_dimmer(address)
+            async_add_dimmer(address, batch=True)
+        if entities_to_add:
+            async_add_entities(entities_to_add)
     else:
         # Fallback Auto-Discovery
         coordinator.listen_for_new_dimmers(async_add_dimmer)
         for address in coordinator.known_dimmers:
-            async_add_dimmer(address)
+            async_add_dimmer(address, batch=True)
+        if entities_to_add:
+            async_add_entities(entities_to_add)
 
 
 class EasyplusLight(LightEntity):
@@ -82,6 +92,10 @@ class EasyplusLight(LightEntity):
             manufacturer="Apex Systems International",
         )
 
+    @property
+    def available(self) -> bool:
+        return self.coordinator.is_connected
+    
     @property
     def brightness(self) -> int | None:
         val = self.coordinator.get_dimmer_state(self._address)
@@ -109,4 +123,7 @@ class EasyplusLight(LightEntity):
     async def async_added_to_hass(self) -> None:
         self.async_on_remove(
             self.coordinator.add_listener(f"dimmer_{self._address}", self._handle_coordinator_update)
+        )
+        self.async_on_remove(
+            self.coordinator.add_listener("availability", self._handle_coordinator_update)
         )
