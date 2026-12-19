@@ -36,10 +36,16 @@ async def async_setup_entry(
     input_names = entry.options.get(CONF_INPUT_NAMES, {})
     prefix = f"{entry.entry_id}_input_"
 
+    entities_to_add: list[EasyplusButtonEvent] = []
+    
     @callback
-    def async_add_input(address: int):
+    def async_add_input(address: int, batch: bool = False):
         name = input_names.get(str(address), f"Apex Input {address}")
-        async_add_entities([EasyplusButtonEvent(coordinator, entry, address, name)])
+        entity = EasyplusButtonEvent(coordinator, entry, address, name)
+        if batch:
+            entities_to_add.append(entity)
+        else:
+            async_add_entities([entity])
 
     # 1. Knoppen die al eerder gezien werden (entiteitenregister) of in de XML staan
     addresses: set[int] = set()
@@ -58,7 +64,9 @@ async def async_setup_entry(
 
     coordinator.known_inputs.update(addresses)
     for address in sorted(addresses):
-        async_add_input(address)
+        async_add_input(address, batch=True)
+    if entities_to_add:
+        async_add_entities(entities_to_add)
 
     # 2. Nieuwe knoppen: aanmaken bij het eerste gebruik
     coordinator.listen_for_new_inputs(async_add_input)
@@ -87,6 +95,10 @@ class EasyplusButtonEvent(EventEntity):
         self._long_fired = False
         self._cancel_long = None
 
+    @property
+    def available(self) -> bool:
+        return self.coordinator.is_connected
+    
     @callback
     def _handle_input(self, pressed: bool) -> None:
         attrs = {"input": self._address}
@@ -126,11 +138,18 @@ class EasyplusButtonEvent(EventEntity):
             self._cancel_long()
             self._cancel_long = None
 
+    @callback
+    def _handle_availability_update(self) -> None:
+        self.async_write_ha_state()
+    
     async def async_added_to_hass(self) -> None:
         await super().async_added_to_hass()
         self.async_on_remove(
             self.coordinator.add_input_listener(self._address, self._handle_input)
         )
+        self.async_on_remove(
+            self.coordinator.add_listener("availability", self._handle_availability_update)
+        )        
         self.async_on_remove(self._cancel_long_timer)
         for pressed in self.coordinator.pop_pending_input_events(self._address):
             self._handle_input(pressed)        
