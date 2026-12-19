@@ -44,8 +44,10 @@ async def async_setup_entry(
         except (ValueError, KeyError):
             continue
 
+    entities_to_add: list[EasyplusSwitch] = []
+    
     @callback
-    def async_add_switch(address: int):
+    def async_add_switch(address: int, batch: bool = False):
         # 1. Check Rolluiken
         if address in used_by_covers: return
 
@@ -63,17 +65,25 @@ async def async_setup_entry(
         else:
             name = f"Apex Relay {address}"
 
-        async_add_entities([EasyplusSwitch(coordinator, entry, address, name)])
+        entity = EasyplusSwitch(coordinator, entry, address, name)
+        if batch:
+            entities_to_add.append(entity)
+        else:
+            async_add_entities([entity])
 
     # Als we Strict Mode (XML) gebruiken, itereren we direct over de schone lijst
-    if strict_mode and xml_switches:
+    if strict_mode:
         for address in xml_switches:
-            async_add_switch(address)
+            async_add_switch(address, batch=True)
+        if entities_to_add:
+            async_add_entities(entities_to_add)
     else:
         # Fallback voor auto-discovery
         coordinator.listen_for_new_relays(async_add_switch)
         for address in coordinator.known_relays:
-            async_add_switch(address)
+            async_add_switch(address, batch=True)
+        if entities_to_add:
+            async_add_entities(entities_to_add)
 
 
 class EasyplusSwitch(SwitchEntity):
@@ -93,6 +103,10 @@ class EasyplusSwitch(SwitchEntity):
         )
 
     @property
+    def available(self) -> bool:
+        return self.coordinator.is_connected
+    
+    @property
     def is_on(self) -> bool | None:
         return self.coordinator.get_relay_state(self._address)
 
@@ -109,4 +123,7 @@ class EasyplusSwitch(SwitchEntity):
     async def async_added_to_hass(self) -> None:
         self.async_on_remove(
             self.coordinator.add_listener(f"relay_{self._address}", self._handle_coordinator_update)
+        )
+        self.async_on_remove(
+            self.coordinator.add_listener("availability", self._handle_coordinator_update)
         )
