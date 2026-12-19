@@ -1,4 +1,4 @@
-"""Platform for Easyplus Apex light integration (Smart XML Support)."""
+"""Platform for Easyplus Apex light integration (Smart XML Support).""" 
 import logging
 from typing import Any
 
