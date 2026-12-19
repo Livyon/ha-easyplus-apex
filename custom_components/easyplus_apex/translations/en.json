@@ -24,15 +24,26 @@
         "data": {
         "xml_content": "XML Content"
         }
+    },
+    "reconfigure": {
+        "title": "Reconfigure Easyplus Connection",
+        "description": "Update the IP address, port, or password for your Easyplus controller.",
+        "data": {
+        "host": "IP Address",
+        "port": "Port",
+        "password": "Password"
+        }        
     }
     },
     "error": {
     "cannot_connect": "Cannot connect.",
     "invalid_auth": "Invalid password.",
+    "invalid_xml": "Invalid XML content. Please check that you copied the entire config.xml file.",    
     "unknown": "Error."
     },
     "abort": {
-    "already_configured": "Already configured."
+    "already_configured": "Already configured.",
+    "reconfigure_successful": "Re-configuration was successful."
     }
 },
 "options": {
@@ -109,7 +120,11 @@
     }
     },
     "error": {
-    "too_few_relays": "Too few relays detected (<2)."
+    "too_few_relays": "Too few relays detected (<2).",
+    "invalid_xml": "Invalid XML content. Please check that you copied the entire config.xml file."
+    },
+    "abort": {
+    "no_covers": "No covers found to remove."
     }
 },
   "entity": {
@@ -127,6 +142,16 @@
           }
         }
       }
+    },
+    "binary_sensor": {
+      "connection": {
+        "name": "Connection"
+      }
+    },
+    "button": {
+      "sync_states": {
+        "name": "Sync states"
+      }        
     }
   }
 }
