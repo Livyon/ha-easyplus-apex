@@ -1,4 +1,4 @@
-"""Platform for Easyplus Apex diagnostic binary sensors."""
+"""Platform for Easyplus Apex diagnostic binary sensors.""" 
 from homeassistant.components.binary_sensor import (
     BinarySensorDeviceClass,
     BinarySensorEntity,
