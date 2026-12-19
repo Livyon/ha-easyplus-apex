@@ -1,117 +1,132 @@
 {
-"config": {
+  "config": {
     "step": {
-    "user": {
+      "user": {
         "title": "Verbind met Easyplus (Unofficial)",
         "description": "Voer eerst de verbindingsgegevens in.",
         "data": {
-        "host": "IP Adres",
-        "port": "Poort",
-        "password": "Wachtwoord"
+          "host": "IP Adres",
+          "port": "Poort",
+          "password": "Wachtwoord"
         }
-    },
-    "choice": {
+      },
+      "choice": {
         "title": "Configuratie Methode",
         "description": "Verbinding geslaagd! Hoe wilt u de entiteiten instellen?",
         "menu_options": {
-        "auto_discovery": "Auto-Discovery (Ik heb geen XML)",
-        "upload_xml": "Importeer XML Bestand (Aanbevolen)"
+          "auto_discovery": "Auto-Discovery (Ik heb geen XML)",
+          "upload_xml": "Importeer XML Bestand (Aanbevolen)"
         }
-    },
-    "upload_xml": {
+      },
+      "upload_xml": {
         "title": "Plak XML Inhoud",
         "description": "Open uw 'config.xml' bestand, kopieer alles en plak het hieronder.",
         "data": {
-        "xml_content": "XML Inhoud"
+          "xml_content": "XML Inhoud"
         }
-    }
+      },
+      "reconfigure": {
+        "title": "Verbinding opnieuw configureren",
+        "description": "Pas het IP-adres, de poort of het wachtwoord van uw Easyplus-centrale aan.",
+        "data": {
+          "host": "IP Adres",
+          "port": "Poort",
+          "password": "Wachtwoord"
+        }        
+      }
     },
     "error": {
-    "cannot_connect": "Kan niet verbinden.",
-    "invalid_auth": "Ongeldig wachtwoord.",
-    "unknown": "Fout."
+      "cannot_connect": "Kan niet verbinden.",
+      "invalid_auth": "Ongeldig wachtwoord.",
+      "invalid_xml": "Ongeldige XML-inhoud. Controleer of u het volledige config.xml bestand hebt gekopieerd.",
+      "unknown": "Fout."
     },
     "abort": {
-    "already_configured": "Al geconfigureerd."
+      "already_configured": "Al geconfigureerd.",
+      "reconfigure_successful": "Herconfiguratie geslaagd."
     }
-},
-"options": {
+  },
+  "options": {
     "step": {
-    "init": {
+      "init": {
         "title": "Beheer Easyplus",
         "menu_options": {
-        "import_xml_config": "Importeer XML Config (Herstel)",
-        "edit_cover_select": "Pas Rolluik Aan (Richting/Tijd)",
-        "detect_cover_start": "Detecteer Rolluik (Wizard)",
-        "add_cover_manual": "Handmatig Toevoegen",
-        "remove_cover": "Verwijder Rolluik"
+          "import_xml_config": "Importeer XML Config (Herstel)",
+          "edit_cover_select": "Pas Rolluik Aan (Richting/Tijd)",
+          "detect_cover_start": "Detecteer Rolluik (Wizard)",
+          "add_cover_manual": "Handmatig Toevoegen",
+          "remove_cover": "Verwijder Rolluik"
         }
-    },
-    "import_xml_config": {
+      },
+      "import_xml_config": {
         "title": "Importeer XML Configuratie",
         "description": "Plak hier de XML inhoud om de configuratie te herstellen of updaten.",
         "data": {
-        "xml_content": "XML Inhoud"
+          "xml_content": "XML Inhoud"
         }
-    },
-    "edit_cover_select": {
+      },
+      "edit_cover_select": {
         "title": "Kies Rolluik",
         "description": "Selecteer het rolluik dat u wilt aanpassen.",
         "data": { "cover_name": "Selecteer Rolluik" }
-    },
-    "edit_cover_config": {
+      },
+      "edit_cover_config": {
         "title": "Bewerk Instellingen",
         "description": "Pas hier de richting of looptijd aan.",
         "data": {
-        "cover_name": "Naam",
-        "address_direction": "Richting ID",
-        "address_power": "Stroom ID",
-        "travel_time": "Looptijd (seconden)",
-        "invert_direction": "Richting omkeren?"
+          "cover_name": "Naam",
+          "address_direction": "Richting ID",
+          "address_power": "Stroom ID",
+          "travel_time": "Looptijd (seconden)",
+          "invert_direction": "Richting omkeren?"
         }
-    },
-    "detect_cover_start": {
+      },
+      "detect_cover_start": {
         "title": "Start Detectie",
         "description": "Klik op 'Verzenden' en bedien daarna DIRECT uw rolluik."
-    },
-    "detect_listening": {
+      },
+      "detect_listening": {
         "title": "Aan het luisteren...",
         "description": "Bedien nu uw rolluikschakelaar!"
-    },
-    "detect_confirm": {
+      },
+      "detect_confirm": {
         "title": "Rolluik Gevonden!",
         "description": "Bevestig de instellingen.",
         "data": {
-        "cover_name": "Naam",
-        "address_direction": "Richting ID",
-        "address_power": "Stroom ID",
-        "travel_time": "Looptijd",
-        "invert_direction": "Omkeren?"
+          "cover_name": "Naam",
+          "address_direction": "Richting ID",
+          "address_power": "Stroom ID",
+          "travel_time": "Looptijd",
+          "invert_direction": "Omkeren?"
         }
-    },
-    "detect_failed": {
+      },
+      "detect_failed": {
         "title": "Mislukt",
         "description": "Geen activiteit gezien."
-    },
-    "add_cover_manual": {
+      },
+      "add_cover_manual": {
         "title": "Handmatig",
         "data": {
-        "cover_name": "Naam",
-        "address_direction": "Richting ID",
-        "address_power": "Stroom ID",
-        "travel_time": "Looptijd",
-        "invert_direction": "Omkeren?"
+          "cover_name": "Naam",
+          "address_direction": "Richting ID",
+          "address_power": "Stroom ID",
+          "travel_time": "Looptijd",
+          "invert_direction": "Omkeren?"
         }
-    },
-    "remove_cover": {
+      },
+      "remove_cover": {
         "title": "Verwijderen",
         "data": { "cover_name": "Selecteer Rolluik" }
-    }
+      }
     },
     "error": {
-    "too_few_relays": "Te weinig relais gezien."
+      "too_few_relays": "Te weinig relais gezien.",
+      "invalid_xml": "Ongeldige XML-inhoud. Controleer of u het volledige config.xml bestand hebt gekopieerd."
+    },
+    "abort": {
+      "no_covers": "Geen rolluiken gevonden om te verwijderen."
     }
-},
+  },
   "entity": {
     "event": {
       "pushbutton": {
@@ -127,6 +142,16 @@
           }
         }
       }
+    },
+    "binary_sensor": {
+      "connection": {
+        "name": "Verbinding"
+      }
+    },
+    "button": {
+      "sync_states": {
+        "name": "Status synchroniseren"
+      }      
     }
   }
 }
