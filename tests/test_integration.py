@@ -2,8 +2,10 @@
 from datetime import timedelta
 import json
 from pathlib import Path
-from unittest.mock import PropertyMock, patch
+from unittest.mock import AsyncMock, PropertyMock, patch
 
+from homeassistant.components.light import ATTR_BRIGHTNESS, ATTR_TRANSITION
+from homeassistant.config_entries import SOURCE_RECONFIGURE
 from homeassistant.const import CONF_HOST, CONF_PASSWORD, CONF_PORT, EVENT_STATE_CHANGED, Platform
 from homeassistant.core import State
 from homeassistant.util import dt as dt_util
@@ -34,6 +36,8 @@ from custom_components.easyplus_apex.const import (
     DOMAIN,
     LONG_PRESS_TIME,
 )
+from custom_components.easyplus_apex.binary_sensor import EasyplusConnectivitySensor
+from custom_components.easyplus_apex.button import EasyplusSyncButton
 from custom_components.easyplus_apex.coordinator import EasyplusCoordinator
 from custom_components.easyplus_apex.cover import EasyplusCover
 from custom_components.easyplus_apex.event import EasyplusButtonEvent
@@ -65,7 +69,9 @@ def test_core_symbols_present():
     assert Platform.SWITCH in PLATFORMS
     assert Platform.LIGHT in PLATFORMS
     assert Platform.COVER in PLATFORMS
-    assert Platform.EVENT in PLATFORMS    
+    assert Platform.EVENT in PLATFORMS
+    assert Platform.BINARY_SENSOR in PLATFORMS
+    assert Platform.BUTTON in PLATFORMS    
     assert callable(async_setup_entry)
     assert callable(async_unload_entry)
     assert callable(parse_and_apply_xml)
@@ -76,6 +82,8 @@ def test_core_symbols_present():
     assert EasyplusLight is not None
     assert EasyplusCover is not None
     assert EasyplusButtonEvent is not None
+    assert EasyplusConnectivitySensor is not None
+    assert EasyplusSyncButton is not None    
 
 
 async def test_parse_and_apply_xml(hass):
@@ -403,6 +411,124 @@ async def test_entity_availability_follows_coordinator(hass):
         coordinator._notify_availability()
         await hass.async_block_till_done()
         assert hass.states.get(states[0].entity_id).state != "unavailable"
+
+        assert await hass.config_entries.async_unload(entry.entry_id)
+        await hass.async_block_till_done()
+
+
+async def test_light_transition_slope(hass):
+    """Verify ATTR_TRANSITION maps to Easyplus SetDimmer slope and preserves default slope."""
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        data={CONF_HOST: "127.0.0.1", CONF_PORT: 2024, CONF_PASSWORD: "pass"},
+    )
+    coordinator = EasyplusCoordinator(hass, entry)
+    light = EasyplusLight(coordinator, entry, 5, "Eettafel Dimmer")
+
+    with patch.object(coordinator, "async_send_command", new_callable=AsyncMock, return_value=True) as mock_cmd:
+        await light.async_turn_on(**{ATTR_BRIGHTNESS: 255})
+        mock_cmd.assert_awaited_with("SetDimmer 5,255,10")
+
+        await light.async_turn_on(**{ATTR_BRIGHTNESS: 255, ATTR_TRANSITION: 2.5})
+        mock_cmd.assert_awaited_with("SetDimmer 5,255,25")
+
+        await light.async_turn_off(**{ATTR_TRANSITION: 0})
+        mock_cmd.assert_awaited_with("SetDimmer 5,0,0")
+
+
+async def test_reconfigure_flow_updates_credentials(hass):
+    """Verify reconfigure flow updates host/port/password without removing the config entry."""
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        unique_id="127.0.0.1:2024",
+        data={CONF_HOST: "127.0.0.1", CONF_PORT: 2024, CONF_PASSWORD: "old"},
+    )
+    entry.add_to_hass(hass)
+
+    with (
+        patch(
+            "custom_components.easyplus_apex.config_flow.validate_input",
+            return_value={"title": "Easyplus Apex (192.168.1.50)"},
+        ),
+        patch("custom_components.easyplus_apex.async_setup_entry", return_value=True),
+    ):
+        result = await hass.config_entries.flow.async_init(
+            DOMAIN,
+            context={"source": SOURCE_RECONFIGURE, "entry_id": entry.entry_id},
+        )
+        assert result["type"] == "form"
+        assert result["step_id"] == "reconfigure"
+
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"],
+            user_input={CONF_HOST: "192.168.1.50", CONF_PORT: 2024, CONF_PASSWORD: "new"},
+        )
+        assert result["type"] == "abort"
+        assert result["reason"] == "reconfigure_successful"
+        assert entry.data[CONF_HOST] == "192.168.1.50"
+        assert entry.data[CONF_PASSWORD] == "new"
+
+
+async def test_xml_import_rejects_invalid_xml(hass):
+    """Verify options flow validates XML and rejects malformed input."""
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        data={CONF_HOST: "127.0.0.1", CONF_PORT: 2024, CONF_PASSWORD: "pass"},
+        options={},
+    )
+    entry.add_to_hass(hass)
+
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"],
+        user_input={"next_step_id": "import_xml_config"},
+    )
+    assert result["step_id"] == "import_xml_config"
+
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"],
+        user_input={CONF_XML_CONTENT: "<config><broken>"},
+    )
+    assert result["type"] == "form"
+    assert result["errors"] == {"base": "invalid_xml"}
+
+
+async def test_diagnostic_connectivity_and_sync_button(hass):
+    """Verify diagnostic connectivity binary_sensor and sync button behavior."""
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        data={CONF_HOST: "127.0.0.1", CONF_PORT: 2024, CONF_PASSWORD: "pass"},
+    )
+    entry.add_to_hass(hass)
+
+    async def _fake_connect(self):
+        self._is_connected = True
+        return True
+
+    with (
+        patch.object(EasyplusCoordinator, "connect", autospec=True, side_effect=_fake_connect),
+        patch.object(EasyplusCoordinator, "_receive_loop", return_value=None),
+        patch.object(EasyplusCoordinator, "fetch_initial_states", new_callable=AsyncMock) as mock_sync,
+    ):
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+
+        coordinator: EasyplusCoordinator = hass.data[DOMAIN][entry.entry_id]
+        conn_states = hass.states.async_all("binary_sensor")
+        btn_states = hass.states.async_all("button")
+        assert len(conn_states) == 1
+        assert conn_states[0].state == "on"
+        assert len(btn_states) == 1
+
+        await hass.services.async_call(
+            "button", "press", {"entity_id": btn_states[0].entity_id}, blocking=True
+        )
+        assert mock_sync.await_count >= 1
+
+        coordinator._is_connected = False
+        coordinator._notify_availability()
+        await hass.async_block_till_done()
+        assert hass.states.get(conn_states[0].entity_id).state == "off"
 
         assert await hass.config_entries.async_unload(entry.entry_id)
         await hass.async_block_till_done()
