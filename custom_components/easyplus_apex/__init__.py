@@ -18,7 +18,14 @@ from .const import (
 )
 from .coordinator import EasyplusCoordinator
 
-PLATFORMS: list[Platform] = [Platform.SWITCH, Platform.LIGHT, Platform.COVER, Platform.EVENT]
+PLATFORMS: list[Platform] = [
+    Platform.SWITCH,
+    Platform.LIGHT,
+    Platform.COVER,
+    Platform.EVENT,
+    Platform.BINARY_SENSOR,
+    Platform.BUTTON,
+]
 
 _LOGGER = logging.getLogger(__name__)
 
