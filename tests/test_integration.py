@@ -2,7 +2,7 @@
 from datetime import timedelta
 import json
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import PropertyMock, patch
 
 from homeassistant.const import CONF_HOST, CONF_PASSWORD, CONF_PORT, EVENT_STATE_CHANGED, Platform
 from homeassistant.core import State
@@ -162,6 +162,7 @@ async def test_pushbutton_first_press_short_and_long(hass):
 
     with (
         patch.object(EasyplusCoordinator, "connect", return_value=True),
+        patch.object(EasyplusCoordinator, "is_connected", new_callable=PropertyMock, return_value=True),
         patch.object(EasyplusCoordinator, "_receive_loop", return_value=None),
         patch.object(EasyplusCoordinator, "fetch_initial_states", return_value=None),
     ):
@@ -207,8 +208,8 @@ async def test_pushbutton_first_press_short_and_long(hass):
         await hass.async_block_till_done()
 
 
-async def test_cover_restore_position_and_fallback(hass):
-    """Verify cover restores current_position and falls back safely to 50% (never unknown)."""
+async def test_cover_restore_position(hass):
+    """Verify cover restores current_position from last_state across restarts."""
     cover_cfg = [
         {
             "cover_name": "Dakrolluik",
@@ -219,7 +220,6 @@ async def test_cover_restore_position_and_fallback(hass):
         }
     ]
 
-    # 1. Herstel vanaf opgeslagen current_position (0 = dicht)
     entry_restored = MockConfigEntry(
         domain=DOMAIN,
         data={CONF_HOST: "127.0.0.1", CONF_PORT: 2024, CONF_PASSWORD: "pass"},
@@ -229,6 +229,7 @@ async def test_cover_restore_position_and_fallback(hass):
 
     with (
         patch.object(EasyplusCoordinator, "connect", return_value=True),
+        patch.object(EasyplusCoordinator, "is_connected", new_callable=PropertyMock, return_value=True),
         patch.object(EasyplusCoordinator, "_receive_loop", return_value=None),
         patch.object(EasyplusCoordinator, "fetch_initial_states", return_value=None),
         patch.object(EasyplusCover, "_update_initial_state", return_value=None),
@@ -249,7 +250,18 @@ async def test_cover_restore_position_and_fallback(hass):
         assert await hass.config_entries.async_unload(entry_restored.entry_id)
         await hass.async_block_till_done()
 
-    # 2. Ongeldige/ontbrekende positie -> fallback op 50% en state 'open' (nooit 'unknown')
+async def test_cover_restore_fallback_when_invalid(hass):
+    """Verify cover falls back safely to 50% (open, never unknown) when last_state position is invalid."""
+    cover_cfg = [
+        {
+            "cover_name": "Dakrolluik",
+            "address_direction": 10,
+            "address_power": 11,
+            "travel_time": 20.0,
+            "invert_direction": False,
+        }
+    ]
+
     entry_fallback = MockConfigEntry(
         domain=DOMAIN,
         data={CONF_HOST: "127.0.0.2", CONF_PORT: 2024, CONF_PASSWORD: "pass"},
@@ -259,6 +271,7 @@ async def test_cover_restore_position_and_fallback(hass):
 
     with (
         patch.object(EasyplusCoordinator, "connect", return_value=True),
+        patch.object(EasyplusCoordinator, "is_connected", new_callable=PropertyMock, return_value=True),
         patch.object(EasyplusCoordinator, "_receive_loop", return_value=None),
         patch.object(EasyplusCoordinator, "fetch_initial_states", return_value=None),
         patch.object(EasyplusCover, "_update_initial_state", return_value=None),
@@ -277,4 +290,119 @@ async def test_cover_restore_position_and_fallback(hass):
         assert states[0].attributes.get("current_position") == 50
 
         assert await hass.config_entries.async_unload(entry_fallback.entry_id)
+        await hass.async_block_till_done()
+
+
+async def test_strict_mode_empty_xml_switches_no_autodiscovery(hass):
+    """Verify strict_mode with an empty xml_switches list does not fall back to auto-discovery."""
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        data={CONF_HOST: "127.0.0.1", CONF_PORT: 2024, CONF_PASSWORD: "pass"},
+        options={
+            CONF_STRICT_MODE: True,
+            CONF_XML_SWITCHES: [],
+            CONF_XML_DIMMERS: [],
+        },
+    )
+    entry.add_to_hass(hass)
+
+    with (
+        patch.object(EasyplusCoordinator, "connect", return_value=True),
+        patch.object(EasyplusCoordinator, "is_connected", new_callable=PropertyMock, return_value=True),
+        patch.object(EasyplusCoordinator, "_receive_loop", return_value=None),
+        patch.object(EasyplusCoordinator, "fetch_initial_states", return_value=None),
+    ):
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+
+        coordinator: EasyplusCoordinator = hass.data[DOMAIN][entry.entry_id]
+        coordinator._parse_line(">DigitalOut 99,ON")
+        await hass.async_block_till_done()
+
+        assert hass.states.async_all("switch") == []
+
+        assert await hass.config_entries.async_unload(entry.entry_id)
+        await hass.async_block_till_done()
+
+
+async def test_xml_reimport_preserves_calibrated_covers(hass):
+    """Verify XML re-import keeps existing cover calibration and manual/wizard covers."""
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        data={CONF_HOST: "127.0.0.1", CONF_PORT: 2024, CONF_PASSWORD: "pass"},
+        options={
+            CONF_COVERS: [
+                {
+                    "cover_name": "Keuken Aangepast",
+                    "address_direction": 10,
+                    "address_power": 11,
+                    "travel_time": 38.5,
+                    "invert_direction": True,
+                    "origin": "xml",
+                },
+                {
+                    "cover_name": "Handmatig Rolluik",
+                    "address_direction": 20,
+                    "address_power": 21,
+                    "travel_time": 18.0,
+                    "invert_direction": False,
+                    "origin": "manual",
+                },
+            ],
+            CONF_XML_CONTENT: '<config><digout adr="10" name="Rolluik Keuken" type="shutter" /></config>',
+        },
+    )
+    entry.add_to_hass(hass)
+
+    await parse_and_apply_xml(hass, entry)
+
+    covers = entry.options[CONF_COVERS]
+    assert len(covers) == 2
+    assert covers[0]["cover_name"] == "Keuken Aangepast"
+    assert covers[0]["travel_time"] == 38.5
+    assert covers[0]["invert_direction"] is True
+    assert covers[1]["cover_name"] == "Handmatig Rolluik"
+
+
+async def test_entity_availability_follows_coordinator(hass):
+    """Verify entity availability toggles when coordinator connection drops and recovers."""
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        data={CONF_HOST: "127.0.0.1", CONF_PORT: 2024, CONF_PASSWORD: "pass"},
+        options={
+            CONF_STRICT_MODE: True,
+            CONF_XML_SWITCHES: [1],
+            CONF_NAMING_MAP: {"1": "Test Lamp"},
+        },
+    )
+    entry.add_to_hass(hass)
+
+    async def _fake_connect(self):
+        self._is_connected = True
+        return True
+
+    with (
+        patch.object(EasyplusCoordinator, "connect", autospec=True, side_effect=_fake_connect),
+        patch.object(EasyplusCoordinator, "_receive_loop", return_value=None),
+        patch.object(EasyplusCoordinator, "fetch_initial_states", return_value=None),
+    ):
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+
+        coordinator: EasyplusCoordinator = hass.data[DOMAIN][entry.entry_id]
+        states = hass.states.async_all("switch")
+        assert len(states) == 1
+        assert states[0].state != "unavailable"
+
+        coordinator._is_connected = False
+        coordinator._notify_availability()
+        await hass.async_block_till_done()
+        assert hass.states.get(states[0].entity_id).state == "unavailable"
+
+        coordinator._is_connected = True
+        coordinator._notify_availability()
+        await hass.async_block_till_done()
+        assert hass.states.get(states[0].entity_id).state != "unavailable"
+
+        assert await hass.config_entries.async_unload(entry.entry_id)
         await hass.async_block_till_done()
