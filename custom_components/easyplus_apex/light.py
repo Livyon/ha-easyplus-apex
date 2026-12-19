@@ -2,7 +2,7 @@
 import logging
 from typing import Any
 
-from homeassistant.components.light import LightEntity, ColorMode, ATTR_BRIGHTNESS
+from homeassistant.components.light import ATTR_BRIGHTNESS, ATTR_TRANSITION, ColorMode, LightEntity, LightEntityFeature
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity import DeviceInfo
@@ -80,6 +80,7 @@ class EasyplusLight(LightEntity):
     _attr_has_entity_name = True
     _attr_supported_color_modes = {ColorMode.BRIGHTNESS}
     _attr_color_mode = ColorMode.BRIGHTNESS
+    _attr_supported_features = LightEntityFeature.TRANSITION
 
     def __init__(self, coordinator, config_entry, address, name):
         self.coordinator = coordinator
@@ -108,13 +109,22 @@ class EasyplusLight(LightEntity):
         val = self.coordinator.get_dimmer_state(self._address)
         return val is not None and val >= EPC_MIN
 
+    @staticmethod
+    def _transition_to_slope(kwargs: dict[str, Any]) -> int:
+        if ATTR_TRANSITION not in kwargs:
+            return DEFAULT_SLOPE
+        transition = max(0.0, float(kwargs[ATTR_TRANSITION]))
+        return max(0, min(255, int(round(transition * 10))))
+    
     async def async_turn_on(self, **kwargs: Any) -> None:
         ha_bri = kwargs.get(ATTR_BRIGHTNESS, 255)
         epc_bri = int(EPC_MIN + (ha_bri - HA_MIN) * ((EPC_MAX - EPC_MIN) / (HA_MAX - HA_MIN)))
-        await self.coordinator.async_send_command(f"SetDimmer {self._address},{epc_bri},{DEFAULT_SLOPE}")
+        slope = self._transition_to_slope(kwargs)
+        await self.coordinator.async_send_command(f"SetDimmer {self._address},{epc_bri},{slope}")
 
     async def async_turn_off(self, **kwargs: Any) -> None:
-        await self.coordinator.async_send_command(f"SetDimmer {self._address},0,{DEFAULT_SLOPE}")
+        slope = self._transition_to_slope(kwargs)
+        await self.coordinator.async_send_command(f"SetDimmer {self._address},0,{slope}")
 
     @callback
     def _handle_coordinator_update(self) -> None:
