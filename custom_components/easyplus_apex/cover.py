@@ -1,4 +1,4 @@
-"""Platform for Easyplus Apex cover integration (User Configured via Wizard)."""
+"""Platform for Easyplus Apex cover integration (User Configured via Wizard).""" 
 import asyncio
 import logging
 import time
