@@ -1,4 +1,4 @@
-"""Platform for Easyplus Apex pushbuttons (digitale ingangen) als event entiteiten."""
+"""Platform for Easyplus Apex pushbuttons (digitale ingangen) als event entiteiten.""" 
 import logging
 
 from homeassistant.components.event import EventDeviceClass, EventEntity
