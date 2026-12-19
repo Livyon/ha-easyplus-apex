@@ -1,4 +1,4 @@
-"""Constants for the Easyplus Apex System integration."""
+"""Constants for the Easyplus Apex System integration.""" 
 from homeassistant.const import CONF_HOST, CONF_PORT, CONF_PASSWORD
 
 DOMAIN = "easyplus_apex"
