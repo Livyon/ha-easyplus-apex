@@ -1,4 +1,4 @@
-"""Coordinator voor de Easyplus Apex System integratie."""
+"""Coordinator voor de Easyplus Apex System integratie.""" 
 
 import asyncio
 import logging
