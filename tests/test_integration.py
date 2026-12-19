@@ -5,6 +5,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from homeassistant.const import CONF_HOST, CONF_PASSWORD, CONF_PORT, EVENT_STATE_CHANGED, Platform
+from homeassistant.core import State
 from homeassistant.util import dt as dt_util
 from pytest_homeassistant_custom_component.common import (
     MockConfigEntry,
@@ -203,4 +204,77 @@ async def test_pushbutton_first_press_short_and_long(hass):
         assert input_70_events == ["press", "long_press", "release"]
 
         assert await hass.config_entries.async_unload(entry.entry_id)
-        await hass.async_block_till_done()    
+        await hass.async_block_till_done()
+
+
+async def test_cover_restore_position_and_fallback(hass):
+    """Verify cover restores current_position and falls back safely to 50% (never unknown)."""
+    cover_cfg = [
+        {
+            "cover_name": "Dakrolluik",
+            "address_direction": 10,
+            "address_power": 11,
+            "travel_time": 20.0,
+            "invert_direction": False,
+        }
+    ]
+
+    # 1. Herstel vanaf opgeslagen current_position (0 = dicht)
+    entry_restored = MockConfigEntry(
+        domain=DOMAIN,
+        data={CONF_HOST: "127.0.0.1", CONF_PORT: 2024, CONF_PASSWORD: "pass"},
+        options={CONF_COVERS: cover_cfg},
+    )
+    entry_restored.add_to_hass(hass)
+
+    with (
+        patch.object(EasyplusCoordinator, "connect", return_value=True),
+        patch.object(EasyplusCoordinator, "_receive_loop", return_value=None),
+        patch.object(EasyplusCoordinator, "fetch_initial_states", return_value=None),
+        patch.object(EasyplusCover, "_update_initial_state", return_value=None),
+        patch.object(
+            EasyplusCover,
+            "async_get_last_state",
+            return_value=State("cover.dakrolluik", "closed", {"current_position": 0}),
+        ),
+    ):
+        assert await hass.config_entries.async_setup(entry_restored.entry_id)
+        await hass.async_block_till_done()
+
+        states = hass.states.async_all("cover")
+        assert len(states) == 1
+        assert states[0].state == "closed"
+        assert states[0].attributes.get("current_position") == 0
+
+        assert await hass.config_entries.async_unload(entry_restored.entry_id)
+        await hass.async_block_till_done()
+
+    # 2. Ongeldige/ontbrekende positie -> fallback op 50% en state 'open' (nooit 'unknown')
+    entry_fallback = MockConfigEntry(
+        domain=DOMAIN,
+        data={CONF_HOST: "127.0.0.2", CONF_PORT: 2024, CONF_PASSWORD: "pass"},
+        options={CONF_COVERS: cover_cfg},
+    )
+    entry_fallback.add_to_hass(hass)
+
+    with (
+        patch.object(EasyplusCoordinator, "connect", return_value=True),
+        patch.object(EasyplusCoordinator, "_receive_loop", return_value=None),
+        patch.object(EasyplusCoordinator, "fetch_initial_states", return_value=None),
+        patch.object(EasyplusCover, "_update_initial_state", return_value=None),
+        patch.object(
+            EasyplusCover,
+            "async_get_last_state",
+            return_value=State("cover.dakrolluik", "unknown", {"current_position": "invalid"}),
+        ),
+    ):
+        assert await hass.config_entries.async_setup(entry_fallback.entry_id)
+        await hass.async_block_till_done()
+
+        states = hass.states.async_all("cover")
+        assert len(states) == 1
+        assert states[0].state == "open"
+        assert states[0].attributes.get("current_position") == 50
+
+        assert await hass.config_entries.async_unload(entry_fallback.entry_id)
+        await hass.async_block_till_done()
