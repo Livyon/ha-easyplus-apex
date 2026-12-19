@@ -3,7 +3,7 @@
 ![Banner](https://capsule-render.vercel.app/api?type=waving&color=00a1f1&height=200&section=header&text=Easyplus%20Apex&fontSize=70&animation=fadeIn&fontAlignY=35&desc=Unofficial%20Integration%20by%20Core%20Automations&descAlignY=55&descAlign=50)
 
 [![hacs_badge](https://img.shields.io/badge/HACS-Custom-41BDF5.svg?style=for-the-badge&logo=home-assistant)](https://github.com/hacs/integration)
-[![version](https://img.shields.io/badge/version-0.1.5-blue.svg?style=for-the-badge&logo=github)](https://github.com/CoreAutomations/ha-easyplus-apex)
+[![version](https://img.shields.io/badge/version-0.3.0-blue.svg?style=for-the-badge&logo=github)](https://github.com/Livyon/ha-easyplus-apex)
 [![maintainer](https://img.shields.io/badge/maintainer-Core%20Automations-green.svg?style=for-the-badge)](https://coreautomations.be)
 
 **Modernize your Easyplus Apex System.** This robust, local-push integration bridges the gap between existing Apex installations and the modern smart home world of Home Assistant.
@@ -11,26 +11,32 @@
 Developed by **Core Automations**, designed for stability and ease of use.
 
 
-**📢 Latest Update (September 2026) - v0.1.7 is Live!**
+**Latest Update (December 2026) - v0.3.0 is Live!**
 
-> * **Robuustere TCP-verbinding:** Overschakeling naar chunk-based inlezen van netwerkverkeer. De integratie hangt niet meer vast als de controller geen newline (\n) verstuurt na de prompt, wat zorgt voor een snellere en betrouwbaardere setup.
-> * **Uitgebreide Logging:** Volledige integratie van _LOGGER events (debug & error) in zowel de netwerk-setup (config_flow.py) als de actieve datastroom (coordinator.py). Netwerk- en authenticatieproblemen zijn nu direct traceerbaar via de log-viewer in Home Assistant.
-> 
+> * **Auto-Reconnect & Diagnostics:** Automatic exponential-backoff reconnect when the TCP connection drops, live `available` state tracking, plus diagnostic **Connection** (`binary_sensor`) and **Sync states** (`button`) entities.
+> * **Reconfigure Flow:** Update the controller IP address, port, or password directly from the Home Assistant UI without removing devices or breaking automations.
+> * **Cover Persistence & Protection:** Restores cover `current_position` accurately across Home Assistant restarts and enforces a safe stop-pause before reversing direction during position moves.
+> * **Dimmer Transitions:** Supports Home Assistant `transition` values mapped directly to Easyplus hardware `SetDimmer` slope.
+> * **Safer XML Import:** Validates XML upfront in the UI, fixes Strict Mode when a category is empty, and preserves calibrated covers and manual/wizard shutters on re-import.
+>
 > *Make sure to hit **Update information** in HACS to grab the latest version!*
 
 
 
-## ✨ Features
+## Features
 
 | Feature | Description |
 | :--- | :--- |
-| **📄 Smart XML Import** | **New!** Import your `config.xml` file. The system automatically creates entities with the **correct names**, maps **shutters**, and strictly separates **lights vs. switches**. |
-| **🧹 Zero Junk** | When using XML Import, unused relays ("Re +4", "relay 85") are automatically filtered out. Keep your Home Assistant clean. |
-| **🔌 Auto-Discovery** | Don't have the XML file? No problem. Use the Auto-Discovery mode to find devices as you use them. |
-| **⚙️ Easy Management** | Built-in tools to **Edit Covers** (invert direction/change duration) or run the **Discovery Wizard** without touching code. |
-| **⚡️ Instant Updates** | Uses a local TCP push connection. When you press a button, Home Assistant updates instantly (0ms delay). |
+| **Smart XML Import** | **New!** Import your `config.xml` file. The system automatically creates entities with the **correct names**, maps **shutters**, and strictly separates **lights vs. switches**. |
+| **Zero Junk** | When using XML Import, unused relays ("Re +4", "relay 85") are automatically filtered out. Keep your Home Assistant clean. |
+| **Auto-Discovery** | Don't have the XML file? No problem. Use the Auto-Discovery mode to find devices as you use them. |
+| **Easy Management** | Built-in tools to **Edit Covers** (invert direction/change duration) or run the **Discovery Wizard** without touching code. |
+| **Instant Updates** | Uses a local TCP push connection. When you press a button, Home Assistant updates instantly (0ms delay). |
+| **Auto-Reconnect & Diagnostics** | Automatically recovers from network interruptions with `GetData` resync and exposes live controller connectivity and manual sync entities. |
+| **Hardware Transitions** | Dimmer entities support Home Assistant `transition` times via the controller's native hardware slope. |
+| **Zero-Loss Reconfigure** | Update host, port, or password in-place without losing existing entities, history, or automations. |
 
-## 🔘 Pushbuttons (event entities)
+##  Pushbuttons (event entities)
 
 Every pushbutton / digital input (`>DigitalIn n,ON|OFF`) becomes an **event entity** (named `Apex Input <n>`, e.g. `event.easyplus_apex_input_69`; device class *button*).
 Inputs are created the first time they are pressed (they are usually not part of the XML export; `<digin>` names are used when present) and are restored from the entity registry after a restart.
@@ -54,7 +60,7 @@ triggers:
 
 A generic `easyplus_apex_input` event (`{"input": 69, "state": "on"}`) is also fired on the event bus for every input, handy for catch-all automations or finding out which input a button is.
 
-## 🚀 Installation
+## Installation
 
 ### Option 1: HACS (Recommended)
 The easiest way to install and keep updated.
@@ -73,18 +79,18 @@ The easiest way to install and keep updated.
 
 ---
 
-## 📚 Configuration
+## Configuration
 
 This integration supports two configuration methods:
 
 1.  **XML Import (Recommended):** Export your config from the Apex software, paste it into Home Assistant, and you are done. All names and types are set automatically.
 2.  **Manual / Auto-Discovery:** Detects devices as you use them. Useful if you do not have access to the original configuration file.
 
-👉 **[Read the Full User Manual (MANUAL.md)](MANUAL.md)** for detailed steps on exporting XML and configuring shutters.
+**[Read the Full User Manual (MANUAL.md)](MANUAL.md)** for detailed steps on exporting XML and configuring shutters.
 
 ---
 
-## ⚖️ Disclaimer & Credits
+## Disclaimer & Credits
 
 **Unofficial Integration**
 This project is an open-source initiative developed by **Core Automations**. It is not officially affiliated with, maintained, or endorsed by *Apex Systems International* or *Easyplus*.
