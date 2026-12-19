@@ -3,6 +3,7 @@ name: Validate & Test
 on:
   push:
     branches:
+      - main
       - beta
       - dev
   pull_request:
