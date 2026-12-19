@@ -73,6 +73,12 @@ async def parse_and_apply_xml(hass: HomeAssistant, entry: ConfigEntry):
     naming_map = {}
     input_names = {}
     covers = []
+    existing_by_dir = {}
+    for existing_cover in entry.options.get(CONF_COVERS, []):
+        try:
+            existing_by_dir[int(existing_cover[CONF_ADDR_DIR])] = existing_cover
+        except (KeyError, TypeError, ValueError):
+            continue    
     
     # AANGEPAST: Gebruik 'set' in plaats van 'list' om dubbele adressen te voorkomen
     valid_switches = set()
@@ -117,13 +123,17 @@ async def parse_and_apply_xml(hass: HomeAssistant, entry: ConfigEntry):
                     # (Sets werken niet direct met dicts, dus eenvoudige check)
                     existing_ids = [c[CONF_ADDR_DIR] for c in covers]
                     if address not in existing_ids:
-                        covers.append({
-                            CONF_COVER_NAME: name,
-                            CONF_ADDR_DIR: address,
-                            CONF_ADDR_POWER: address + 1,
-                            CONF_TRAVEL_TIME: 25.0,
-                            "origin": "xml"
-                        })
+                        if address in existing_by_dir:
+                            # Behoud eerder gekalibreerde looptijd, richting en power-adres
+                            covers.append(existing_by_dir[address])
+                        else:
+                            covers.append({
+                                CONF_COVER_NAME: name,
+                                CONF_ADDR_DIR: address,
+                                CONF_ADDR_POWER: address + 1,
+                                CONF_TRAVEL_TIME: 25.0,
+                                "origin": "xml"
+                            })
                 elif tag == 'dim':
                     valid_dimmers.add(address) # .add() voor sets
                 elif tag == 'digout':
@@ -131,6 +141,12 @@ async def parse_and_apply_xml(hass: HomeAssistant, entry: ConfigEntry):
                         
             except (ValueError, TypeError):
                 continue
+
+        # Behoud handmatige en wizard-rolluiken die niet in de XML staan
+        existing_ids = [c[CONF_ADDR_DIR] for c in covers]
+        for existing_cover in entry.options.get(CONF_COVERS, []):
+            if existing_cover.get("origin") in ("manual", "wizard") and existing_cover.get(CONF_ADDR_DIR) not in existing_ids:
+                covers.append(existing_cover)                
 
         new_options[CONF_NAMING_MAP] = naming_map
         new_options[CONF_INPUT_NAMES] = input_names
@@ -146,13 +162,14 @@ async def parse_and_apply_xml(hass: HomeAssistant, entry: ConfigEntry):
 
     except ET.ParseError as err:
         _LOGGER.error(f"Could not parse XML: {err}")
+        new_options.pop(CONF_XML_CONTENT, None)
+        hass.config_entries.async_update_entry(entry, options=new_options)
 
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     coordinator = hass.data[DOMAIN].get(entry.entry_id)
     unload_ok = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
     if unload_ok and coordinator:
         await coordinator.stop()
-        await asyncio.sleep(1.0)
         hass.data[DOMAIN].pop(entry.entry_id)
     return unload_ok
 
