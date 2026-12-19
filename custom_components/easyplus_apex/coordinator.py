@@ -4,7 +4,7 @@ import asyncio
 import logging
 
 from homeassistant.core import HomeAssistant, callback
-from .const import DOMAIN, CONF_HOST, CONF_PORT, CONF_PASSWORD
+from .const import DOMAIN, CONF_HOST, CONF_PORT, CONF_PASSWORD, CONF_STRICT_MODE
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -46,6 +46,14 @@ class EasyplusCoordinator:
         # Tijdelijke listeners voor de "Discovery by Use" wizard
         self._activity_callbacks = []
 
+    @property
+    def is_connected(self) -> bool:
+        """Geef aan of de verbinding met de Easyplus controller actief is."""
+        return self._is_connected
+
+    def _notify_availability(self) -> None:
+        self._notify_listeners("availability")
+    
     # --- "Discovery by Use" Logica ---
     async def detect_activity(self, duration: int = 10) -> set[int]:
         """Luister gedurende x seconden naar actieve relais."""
@@ -120,24 +128,50 @@ class EasyplusCoordinator:
             self._writer.write(f"Pass {self._password}\n".encode('ascii'))
             await self._writer.drain()
             await asyncio.sleep(0.5)
-            return not self._reader.at_eof()
+            if self._writer.is_closing() or self._reader.at_eof():
+                return False
+            return True
         except Exception as e:
             _LOGGER.error("Exception during authentication: %s", e)
             return False
 
     async def _receive_loop(self) -> None:
-        try:
-            while self._is_connected:
-                data = await self._reader.readuntil(b'\n')
-                line = data.decode('ascii', errors='ignore').strip()
-                if line:
-                    _LOGGER.debug("Received: %s", line)
-                    self._parse_line(line)
-        except Exception as e:
-            _LOGGER.error("Error in receive loop: %s", e)
-        finally:
-            self._is_connected = False
-            _LOGGER.info("Receive loop stopped.")
+        backoff = 5
+        while not self._shutdown_requested:
+            if not self._is_connected:
+                _LOGGER.info("Attempting to reconnect to Easyplus Apex at %s:%s", self._host, self._port)
+                if await self.connect():
+                    backoff = 5
+                    self._notify_availability()
+                    if self._entry.options.get(CONF_STRICT_MODE, False):
+                        await self.fetch_initial_states()
+                else:
+                    await asyncio.sleep(backoff)
+                    backoff = min(backoff * 2, 60)
+                    continue
+
+            try:
+                while self._is_connected and not self._shutdown_requested:
+                    data = await self._reader.readuntil(b'\n')
+                    line = data.decode('ascii', errors='ignore').strip()
+                    if line:
+                        _LOGGER.debug("Received: %s", line)
+                        self._parse_line(line)
+            except asyncio.CancelledError:
+                raise
+            except Exception as e:
+                if not self._shutdown_requested:
+                    _LOGGER.error("Error in receive loop: %s", e)
+            finally:
+                if self._is_connected:
+                    await self.disconnect()
+                    self._notify_availability()
+
+            if not self._shutdown_requested:
+                _LOGGER.info("Connection lost, retrying in %ss...", backoff)
+                await asyncio.sleep(backoff)
+                backoff = min(backoff * 2, 60)
+        _LOGGER.info("Receive loop stopped.")
 
     def _parse_line(self, line: str) -> None:
         if not line.startswith(">"): return
@@ -208,7 +242,11 @@ class EasyplusCoordinator:
 
     def add_input_listener(self, address: int, callback_func):
         self._input_listeners.setdefault(address, []).append(callback_func)
-        return lambda: self._input_listeners[address].remove(callback_func)
+        def _remove():
+            listeners = self._input_listeners.get(address)
+            if listeners and callback_func in listeners:
+                listeners.remove(callback_func)
+        return _remove
 
     def pop_pending_input_events(self, address: int) -> list[bool]:
         """Haal gebufferde input-events op die binnenkwamen voor entity-registratie."""
@@ -222,11 +260,15 @@ class EasyplusCoordinator:
 
     def add_listener(self, key: str, callback_func):
         self._listeners.setdefault(key, []).append(callback_func)
-        return lambda: self._listeners[key].remove(callback_func)
+        def _remove():
+            listeners = self._listeners.get(key)
+            if listeners and callback_func in listeners:
+                listeners.remove(callback_func)
+        return _remove
 
     def _notify_listeners(self, key: str):
         if key in self._listeners:
-            for cb in self._listeners[key]: cb()
+            for cb in list(self._listeners[key]): cb()
 
     async def fetch_initial_states(self) -> None:
         await self.async_send_command("GetData")
