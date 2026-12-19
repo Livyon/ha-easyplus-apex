@@ -1,4 +1,4 @@
-# 📘 User Manual - Easyplus Apex (Unofficial)
+# User Manual - Easyplus Apex (Unofficial)
 
 ![Banner](https://capsule-render.vercel.app/api?type=waving&color=00a1f1&height=200&section=header&text=User%20Manual&fontSize=70&animation=fadeIn&fontAlignY=35&desc=Installation%20&%20Configuration%20Guide&descAlignY=55&descAlign=50)
 
@@ -7,7 +7,7 @@
 
 ---
 
-## 1. Initial Connection 🔌
+## 1. Initial Connection
 
 First, we need to establish a link between Home Assistant and your Controller.
 
@@ -23,11 +23,11 @@ First, we need to establish a link between Home Assistant and your Controller.
 
 ---
 
-## 2. Configuration Methods ⚙️
+## 2. Configuration Methods
 
 You will be presented with a choice. Choose the path that fits your situation.
 
-### 🏆 Method A: Smart XML Import (Recommended)
+### Method A: Smart XML Import (Recommended)
 *Best for: Clean installations, correct naming, automatic shutter detection.*
 
 > [!NOTE]
@@ -40,7 +40,7 @@ You will be presented with a choice. Choose the path that fits your situation.
 3.  **Paste:** In Home Assistant, select **Import XML File** and paste the content.
 4.  **Done:** The integration will restart with your full configuration loaded.
 
-### 🧭 Method B: Auto-Discovery
+### Method B: Auto-Discovery
 *Best for: Users without access to the original configuration file.*
 
 1.  Select **Auto-Discovery** during setup.
@@ -50,11 +50,11 @@ You will be presented with a choice. Choose the path that fits your situation.
 
 ---
 
-## 3. Managing Shutters (Covers) 🪟
+## 3. Managing Shutters (Covers)
 
 Easyplus shutters are complex, but this integration makes them easy to manage.
 
-### ✏️ Edit Cover (Direction & Time)
+### Edit Cover (Direction & Time)
 Is your shutter moving **UP** when you press **DOWN**? Or does the progress bar not match reality?
 
 > [!WARNING]
@@ -64,11 +64,11 @@ Is your shutter moving **UP** when you press **DOWN**? Or does the progress bar 
 2.  Select the option: **"Edit Cover (Direction/Time)"**.
 3.  Select the shutter you want to fix.
 4.  Adjust the settings:
-    * ✅ **Invert Direction:** Check this to flip Up/Down controls.
-    * ⏱️ **Travel Time:** Enter the time (in seconds) it takes to fully open.
+    * **Invert Direction:** Check this to flip Up/Down controls.
+    * **Travel Time:** Enter the time (in seconds) it takes to fully open.
 5.  Click **Submit**.
 
-### 🪄 The Wizard (Add New)
+### The Wizard (Add New)
 If you installed a new motor that isn't in your XML file yet:
 1.  Go to **Configure** -> Select **"Detect Cover (Wizard)"**.
 2.  Click Submit.
@@ -77,7 +77,24 @@ If you installed a new motor that isn't in your XML file yet:
 
 ---
 
-## ❓ Troubleshooting
+## 4. Reconfiguring & Diagnostics
+
+### Reconfigure Connection
+If your Easyplus controller's IP address, port, or password changes:
+
+1.  Go to **Settings** > **Devices & Services** > **Easyplus Apex**.
+2.  Open the three-dot menu on your integration entry and select **Reconfigure**.
+3.  Update the IP address, port, or password and click **Submit**. Your existing entities and automations remain intact.
+
+### Diagnostic Entities
+Under the **Diagnostic** section of the Easyplus Apex device, two helper entities are available:
+
+* **Connection (`binary_sensor`):** Shows `Connected` (`on`) or `Disconnected` (`off`) in real time, ideal for outage alerts.
+* **Sync states (`button`):** Sends an immediate `GetData` command to re-synchronize all relay and dimmer states on demand.
+
+---
+
+## Troubleshooting
 
 Having issues? Check the solutions below.
 
@@ -85,11 +102,11 @@ Having issues? Check the solutions below.
 | :--- | :--- | :--- |
 | **"Re +0" Names** | Missing name in Apex | The shutter has no name in the original software. Rename it manually in Home Assistant settings. |
 | **Missing Entities** | Strict Filtering | When using XML Import, devices without a name (or default names like "relay 85") are ignored to keep the list clean. |
-| **Grayed Out** | Connection Loss | Check if the Apex Controller is powered on and connected to the network. Reload the integration. |
+| **Grayed Out (`unavailable`)** | Connection Loss | Check the diagnostic **Connection** sensor and verify the Apex Controller is powered on and reachable. The integration automatically reconnects and refreshes states once the controller is back online. |
 | **Wrong Direction** | Wiring | Use the **Edit Cover** tool in the configuration menu to invert the direction software-side. |
 
 > [!IMPORTANT]
-> **Restoring Missing Items:** If you accidentally deleted devices, simply go to **Configure** > **Import XML Config** and paste your XML file again. This restores everything without losing your custom settings.
+> **Restoring Missing Items:** If you accidentally deleted devices, simply go to **Configure** > **Import XML Config** and paste your XML file again. Invalid XML is rejected immediately, and existing calibrated covers (travel times, inverted directions) plus manual/wizard shutters are preserved.
 
 ---
 
