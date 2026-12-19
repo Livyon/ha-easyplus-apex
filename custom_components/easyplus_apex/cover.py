@@ -121,6 +121,10 @@ class EasyplusCover(CoverEntity, RestoreEntity):
 
     # --- Properties & Logica ---
     @property
+    def available(self) -> bool:
+        return self.coordinator.is_connected
+    
+    @property
     def current_cover_position(self) -> int | None:
         if self._is_moving:
             self._update_estimated_position()          
@@ -193,9 +197,15 @@ class EasyplusCover(CoverEntity, RestoreEntity):
 
         command_success = False
         if target_position > current_pos:
+            if self._assumed_state == STATE_CLOSING:
+                await self.async_stop_cover()
+                await asyncio.sleep(0.2)            
             direction = STATE_OPENING
             command_success = await self._set_direction_and_start(self._open_dir_val)
         elif target_position < current_pos:
+            if self._assumed_state == STATE_OPENING:
+                await self.async_stop_cover()
+                await asyncio.sleep(0.2)            
             direction = STATE_CLOSING
             command_success = await self._set_direction_and_start(self._close_dir_val)
         else:
@@ -354,9 +364,17 @@ class EasyplusCover(CoverEntity, RestoreEntity):
         self.async_on_remove(
             self.coordinator.add_listener(f"relay_{self._control_addr}", self._handle_coordinator_update)
         )
+        self.async_on_remove(
+            self.coordinator.add_listener("availability", self._handle_availability_update)
+        )        
         
         self.async_write_ha_state()
         self.hass.async_create_task(self._update_initial_state())
+        
+
+    @callback
+    def _handle_availability_update(self) -> None:
+        self.async_write_ha_state()
 
     @property
     def _is_moving(self) -> bool:
