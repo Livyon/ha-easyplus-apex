@@ -339,11 +339,15 @@ class EasyplusCover(CoverEntity, RestoreEntity):
         await super().async_added_to_hass()
         last_state = await self.async_get_last_state()
         if last_state is not None:
-            # the state attribute is "current_position" (ATTR_CURRENT_POSITION); "position" is only the service
-            # field, so looking that up never found anything and every cover came back at 50 % after a restart
-            pos = last_state.attributes.get("current_position", last_state.attributes.get(ATTR_POSITION))
-            self._estimated_position = int(pos) if isinstance(pos, (int, float)) else None
-
+            # Home Assistant slaat cover-positie op als "current_position"; ATTR_POSITION is enkel voor services.
+            pos = last_state.attributes.get("current_position")
+            if pos is None:
+                pos = last_state.attributes.get(ATTR_POSITION)
+            if isinstance(pos, (int, float)) and not isinstance(pos, bool):
+                self._estimated_position = max(0, min(100, int(round(pos))))
+            else:
+                self._estimated_position = None
+        
         self.async_on_remove(
             self.coordinator.add_listener(f"relay_{self._direction_addr}", self._handle_coordinator_update)
         )
